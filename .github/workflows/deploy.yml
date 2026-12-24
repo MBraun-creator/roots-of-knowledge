@@ -1,0 +1,56 @@
+name: Deploy Roots of Knowledge
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: roots-of-knowledge-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Verify and prepare approved release
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          import zipfile, shutil
+          archive = Path('Shoresh_Mastery_V1.28.zip')
+          assert sha256(archive.read_bytes()).hexdigest() == 'f12ea63244cb21c69e53acdf4b880e3e2ec8a74faa68d75cad30519960782b44'
+          prefix = 'Shoresh_Mastery_V1.28/'
+          allowed = {'Audio/%03d_%s.mp3' % (i, l) for i in range(1,304) for l in ('he','en')}
+          allowed.update('Graphics/'+name+'.js' for name in ['cherry','citron','palm','plum'])
+          allowed.update('Rainforest/'+name+'.webp' for name in ['canopy','teak','vines'])
+          allowed.update(['Shoresh_Mastery_V1.28.html','Start_Here.txt','Version_History.txt','Students_Template.csv','Vocabulary_Template.csv'])
+          site = Path('_site')
+          site.mkdir()
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              assert set(z.namelist()) == {prefix + name for name in allowed}
+              for name in allowed:
+                  path = site / ('index.html' if name == 'Shoresh_Mastery_V1.28.html' else name)
+                  path.parent.mkdir(parents=True, exist_ok=True)
+                  path.write_bytes(z.read(prefix + name))
+          (site / '.nojekyll').touch()
+          shutil.copy2(archive, site / archive.name)
+          assert len(list((site/'Audio').glob('*.mp3'))) == 606
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy approved build
+        id: deployment
+        uses: actions/deploy-pages@v4
