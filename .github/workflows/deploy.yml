@@ -22,6 +22,10 @@ jobs:
           from hashlib import sha256
           import zipfile, shutil
           archive = Path('Shoresh_Mastery_V1.28.zip')
+          with archive.open('wb') as target:
+              for n in range(3):
+                  with Path(f'release-parts/v1.28-{n+1:02d}.bin').open('rb') as part:
+                      shutil.copyfileobj(part, target)
           assert sha256(archive.read_bytes()).hexdigest() == 'f12ea63244cb21c69e53acdf4b880e3e2ec8a74faa68d75cad30519960782b44'
           prefix = 'Shoresh_Mastery_V1.28/'
           allowed = {'Audio/%03d_%s.mp3' % (i, l) for i in range(1,304) for l in ('he','en')}
